@@ -2,11 +2,11 @@ services:
   - type: web
     name: darimac-pos-api
     runtime: docker
-    plan: 0.5c-512mb
+    plan: free
+    region: singapore
     dockerfilePath: ./apps/api/Dockerfile
     dockerContext: .
     healthCheckPath: /api/health
-    preDeployCommand: npm run db:deploy
     envVars:
       - key: NODE_ENV
         value: production

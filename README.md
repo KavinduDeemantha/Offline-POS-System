@@ -94,16 +94,48 @@ To print, open a receipt and use **Print receipt**. The print stylesheet selects
 
 ## Deployment
 
-Deployment files are provided, but this workspace has not been deployed to external services. Set up a private Neon PostgreSQL database, deploy the API blueprint to Render, and configure a Cloudflare Pages project using:
+Deployment files are provided, but this workspace has **not** been deployed to external services. The repository is prepared for a **$0 demo/staging deployment** using Cloudflare Pages Free, Render Free, and Neon Free. Render explicitly says its free services are not for production use: the API sleeps after 15 minutes without traffic and can take about a minute to wake. Do not use this free setup for real store sales or customer data. For store operations, use an always-on paid API plan and confirm database backup and recovery first. See [Render free service limits](https://render.com/docs/free).
 
-- Root directory: repository root
-- Build command: `npm ci && npm run build --workspace @darimac/shared && npm run build --workspace @darimac/web`
-- Output directory: `apps/web/dist`
-- Build variable: `VITE_API_URL=https://<your-api-host>/api`
+### Free demo deployment (PowerShell)
 
-Set Render `DATABASE_URL` to the Neon pooled connection string, `WEB_ORIGIN` to the exact Pages origin, and keep the generated `JWT_SECRET`. Render runs `npm run db:deploy` before deployment. Configure HTTPS and test API CORS, health and a real cashier workflow before switching users. Cloudflare Pages is static hosting; the API remains on Render.
+1. Create a private GitHub repository. This workspace currently has no Git repository, so initialize and push the project from PowerShell:
 
-The checked provider pages advertise an indicative configuration near **USD $7/month**: Cloudflare Pages static hosting $0, a Render `0.5c-512mb` web service about $7, Neon Free $0 within its current quotas and R2 $0 while usage stays within its free allowance. This is an estimate, excludes taxes/domains/overages, and provides no high-availability or SLA promise. Neon free compute can scale to zero. Recheck [Render pricing](https://render.com/pricing), [Render compute plans](https://render.com/docs/compute-plans), [Neon plans](https://neon.com/pricing), [Cloudflare Pages](https://pages.cloudflare.com/) and [R2 pricing](https://developers.cloudflare.com/r2/pricing/) before launch.
+   ```powershell
+   git init -b main
+   git add .
+   git commit -m "Prepare Darimac POS for deployment"
+   git remote add origin https://github.com/<your-account>/<your-repository>.git
+   git push -u origin main
+   ```
+
+   `.env` files are ignored by Git; do not force-add them.
+
+2. Create a Neon Free PostgreSQL project, preferably in the same region as Render (Singapore). Copy its pooled connection string for the API and its direct connection string for Prisma migrations. Neon documents why these are separate [here](https://neon.com/docs/guides/prisma#why-two-connection-strings).
+
+3. Before deploying the API, run migrations and seed a fresh Neon database from the repository root. Use the direct connection string as `DATABASE_URL`, and set unique production-only `DEMO_ADMIN_EMAIL`, `DEMO_ADMIN_PASSWORD`, and `DEMO_TERMINAL_SECRET` values before seeding. The defaults in the seed script are public development credentials and must not be used on a shared deployment. Then run:
+
+   ```powershell
+   npm.cmd run db:generate
+   npm.cmd run db:deploy
+   npm.cmd run db:seed
+   ```
+
+   Clear those temporary environment variables when finished. Never paste database URLs or passwords into chat, commits, or screenshots.
+
+4. In Render, create a **Blueprint** from the GitHub repository. The root `render.yaml` selects the Free plan and Singapore. Set `DATABASE_URL` to Neon's pooled string and set `WEB_ORIGIN` to the exact future Pages origin, for example `https://<project>.pages.dev`. Render Free does not support pre-deploy commands, so migrations are run manually in step 3 and after future schema changes. Keep Render's generated `JWT_SECRET` private.
+
+5. In Cloudflare Pages, connect the same GitHub repository and set:
+
+   - Root directory: repository root
+   - Build command: `npm ci && npm run build --workspace @darimac/shared && npm run build --workspace @darimac/web`
+   - Build output directory: `apps/web/dist`
+   - Build variables: `NODE_VERSION=22` and `VITE_API_URL=https://<your-api-host>.onrender.com/api`
+
+   Pages is static hosting; the Nest API remains on Render. See [Pages monorepo build settings](https://developers.cloudflare.com/pages/configuration/build-configuration/).
+
+6. After both deploys finish, update Render's `WEB_ORIGIN` to the actual `https://<project>.pages.dev` URL if needed, then redeploy the API. Confirm `https://<your-api-host>.onrender.com/api/health` returns `status: ok` and `database: connected`. Open the Pages URL and sign in with the unique admin and terminal credentials used during seeding. Do not share these credentials publicly.
+
+Free-tier limits and quotas can change. Check [Render Free](https://render.com/docs/free), [Neon pricing](https://neon.com/pricing), [Cloudflare Pages limits](https://developers.cloudflare.com/pages/platform/limits/), and [R2 pricing](https://developers.cloudflare.com/r2/pricing/) before launch. This free setup has no high-availability or uptime guarantee. The daily encrypted backup workflow is separate; configure its GitHub Actions secrets and a private R2 bucket before storing important data.
 
 ## Encrypted backup and restore
 
