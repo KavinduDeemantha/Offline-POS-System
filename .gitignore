@@ -1,0 +1,35 @@
+# Dependencies and package-manager artifacts
+node_modules/
+.pnp.*
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Build output and caches
+dist/
+build/
+coverage/
+playwright-report/
+test-results/
+.vite/
+.turbo/
+.cache/
+*.tsbuildinfo
+
+# Local secrets; keep committed examples
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Local databases and database exports
+apps/api/prisma/dev.db
+*.dump
+*.dump.age
+*.sql.gz
+
+# Local tooling and operating-system files
+.wrangler/
+.local-pg-test/
+.DS_Store
+Thumbs.db
